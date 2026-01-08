@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="INFO">
+
+    <!-- ================================================= -->
+    <!--                 CONFIGURATION PROPERTIES          -->
+    <!-- ================================================= -->
+    <Properties>
+        <Property name="LOG_FILE_NAME">${spring:log.file.name:-application}</Property>
+        <Property name="APP_NAME">${spring:spring.application.name:-APP}-${spring:server.port}</Property>
+        <Property name="ROTATION_INTERVAL">${spring:log.rotation.interval:-1}</Property>
+        <Property name="LOG_RETENTION_DAYS">${spring:log.retention.days:-7}</Property>
+        <Property name="LOG_FILE_PATH">${spring:log.file.path:-./logs}</Property>
+        <Property name="ROOT_LOG_LEVEL">${spring:log.root.level:-INFO}</Property>
+        <Property name="FILE_SIZE">${spring:log.file.size:-100MB}</Property>
+    </Properties>
+
+    <!-- ================================================= -->
+    <!--                    APPENDERS                     -->
+    <!-- ================================================= -->
+    <Appenders>
+
+        <!-- ================================================= -->
+        <!-- MAIN ROLLING FILE APPENDER -->
+        <!-- ================================================= -->
+        <RollingFile name="RollingFileAppender"
+                     fileName="${LOG_FILE_PATH}/${LOG_FILE_NAME}-live.log"
+                     filePattern="${LOG_FILE_PATH}/${LOG_FILE_NAME}-%d{yyyy-MM-dd-HH}.log.gz">
+
+<!--            <PatternLayout charset="UTF-8" pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5p [%t] [${APP_NAME}]%notEmpty{ [requestId=%X{requestId}]}%notEmpty{[correlationId=%X{correlationId}]} %c{2}%notEmpty{.%M}%notEmpty{ %L}&#45;&#45; %m%n"/>-->
+            <PatternLayout charset="UTF-8"  pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5p [%t] [${APP_NAME}]%notEmpty{ [%X{correlationId}]} %c{2}%notEmpty{.%M}%notEmpty{ [%L]}-- %m%n"/>
+
+            <!--
+                LOG PATTERN EXPLANATION:
+                %d{yyyy-MM-dd HH:mm:ss.SSS}  -> Timestamp
+                %-5p                          -> Log level
+                [%t]                          -> Thread name
+                [${APP_NAME}]                -> Application name
+                %X{requestId}                -> Request ID (MDC)
+                %X{correlationId}            -> Correlation ID
+                %c{2}                        -> Logger name
+                %M                            -> Method name
+                %L                            -> Line number
+                %m                            -> Log message
+            -->
+
+            <!-- Time + size based rotation -->
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="${ROTATION_INTERVAL}" modulate="true"/>
+                <SizeBasedTriggeringPolicy size="${FILE_SIZE}"/>
+            </Policies>
+
+            <!-- Retention policy -->
+            <DefaultRolloverStrategy>
+                <Delete basePath="${LOG_FILE_PATH}" maxDepth="1">
+                    <IfFileName glob="${LOG_FILE_NAME}-*.log.gz"/>
+                    <IfLastModified age="${LOG_RETENTION_DAYS}d"/>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+
+        <!-- ================================================= -->
+        <!-- ERROR LOG FILE -->
+        <!-- ================================================= -->
+        <RollingFile name="ErrorFile"
+                     fileName="${LOG_FILE_PATH}/error.log"
+                     filePattern="${LOG_FILE_PATH}/error-%d{yyyy-MM-dd}.log.gz">
+
+            <PatternLayout charset="UTF-8" pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5p [%t] [${APP_NAME}] %c{2}.%M [%L] -- %m%n"/>
+
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="24" modulate="true"/>
+            </Policies>
+
+            <Filters>
+                <ThresholdFilter level="ERROR" onMatch="ACCEPT" onMismatch="DENY"/>
+            </Filters>
+        </RollingFile>
+
+        <!-- ================================================= -->
+        <!-- CONSOLE OUTPUT -->
+        <!-- ================================================= -->
+        <Console name="Console" target="SYSTEM_OUT">
+<!--            <PatternLayout charset="UTF-8" pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5p [%t] [${APP_NAME}]%notEmpty{ [requestId=%X{requestId}]}%notEmpty{ [correlationId=%X{correlationId}]} %c{2}%notEmpty{.%M} %notEmpty{-%L} &#45;&#45; %m%n"/>-->
+            <PatternLayout charset="UTF-8" pattern="%d{yyyy-MM-dd HH:mm:ss} %-5p [${APP_NAME}] %c{2}%notEmpty{.%M} %notEmpty{%L}- %m%n"/>
+        </Console>
+    </Appenders>
+
+    <!-- ================================================= -->
+    <!--                    LOGGERS                        -->
+    <!-- ================================================= -->
+    <Loggers>
+<!--   Replace Root to AsyncRoot  but it will not print method name and line no     -->
+        <AsyncRoot level="${ROOT_LOG_LEVEL}">
+            <AppenderRef ref="RollingFileAppender"/>
+            <AppenderRef ref="ErrorFile"/>
+            <AppenderRef ref="Console"/>
+        </AsyncRoot>
+    </Loggers>
+
+</Configuration>
